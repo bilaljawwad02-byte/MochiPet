@@ -1,0 +1,44 @@
+name: Build MochiPet APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # Finds the project ZIP in the repo, even if it was renamed to .apk
+      - name: Extract project
+        run: |
+          for f in *.zip *.apk; do
+            [ -f "$f" ] || continue
+            if unzip -l "$f" | grep -q ' settings.gradle$'; then
+              echo "Using project file: $f"
+              unzip -q -o "$f" -d mochi-project
+              exit 0
+            fi
+          done
+          echo "::error::Project ZIP not found. Upload MochiPet-android-project-with-logo.zip to the repository."
+          exit 1
+
+      - name: Build APK
+        working-directory: mochi-project
+        run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MochiPet-apk
+          path: mochi-project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
